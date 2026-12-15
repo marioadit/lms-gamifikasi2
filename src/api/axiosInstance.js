@@ -1,9 +1,7 @@
 import axios from "axios";
-import { useRouter } from "vue-router";
+import router from "../router/index.js";
 
 const base_url = import.meta.env.VITE_API_URL;
-
-const router = useRouter();
 
 const axiosInstance = axios.create({
     baseURL: `${base_url}/api`,
@@ -32,9 +30,13 @@ axiosInstance.interceptors.response.use(
     response => response,
     error => {
         if (error.response && error.response.status === 401) {
-            localStorage.removeItem("token");
+            ["token", "role", "name", "user_id", "user", "expires_at", "token_type"].forEach((key) => {
+                localStorage.removeItem(key);
+            });
 
-            router.push({ name: "login" });
+            if (router.currentRoute.value.name !== "login") {
+                router.push({ name: "login" });
+            }
         }
 
         return Promise.reject(error);

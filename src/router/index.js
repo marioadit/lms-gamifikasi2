@@ -22,26 +22,57 @@ const router = createRouter({
     routes,
 });
 
-router.beforeEach((to, from, next) => {
+function clearAuthStorage() {
+    ["token", "role", "name", "user_id", "user", "expires_at", "token_type"].forEach((key) => {
+        localStorage.removeItem(key);
+    });
+}
+
+function hasValidToken() {
     const token = localStorage.getItem("token");
-    const isAuthenticated = !!token;
-    
+    if (!token || token === "undefined" || token === "null" || !token.trim()) {
+        return false;
+    }
+
+    const expiresAt = localStorage.getItem("expires_at");
+    if (expiresAt && expiresAt !== "undefined" && expiresAt !== "null") {
+        const expiresTime = Date.parse(expiresAt);
+        if (!Number.isNaN(expiresTime) && expiresTime <= Date.now()) {
+            clearAuthStorage();
+            return false;
+        }
+    }
+
+    return true;
+}
+
+router.beforeEach((to, from, next) => {
+    const isAuthenticated = hasValidToken();
+    const role = localStorage.getItem("role");
+
     if (to.meta.publicPage) {
         return next();
     }
-    
+
     if (to.meta.guest && isAuthenticated && !to.meta.publicPage) {
-        const role = localStorage.getItem("role");
         if (role === "admin" || role === "guru") {
             return next({ path: "/admin" });
         }
         return next({ path: "/dashboard" });
     }
-    
-    if (to.matched.some(record => !record.meta.guest && !record.meta.publicPage) && !isAuthenticated) {
+
+    const requiresAuth = to.matched.some(
+        (record) => record.meta.requiresAuth || (!record.meta.guest && !record.meta.publicPage)
+    );
+
+    if (requiresAuth && !isAuthenticated) {
         return next({ path: "/login" });
     }
-    
+
+    if (isAuthenticated && to.path.startsWith("/admin") && role !== "admin" && role !== "guru") {
+        return next({ path: role ? "/dashboard" : "/login" });
+    }
+
     next();
 });
 
