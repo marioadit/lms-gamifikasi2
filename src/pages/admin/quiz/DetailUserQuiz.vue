@@ -3,6 +3,7 @@ import { ref, onMounted, computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useQuizStore } from "../../../store/quizStore.js";
 import { getUserById } from "../../../api/userApi.js";
+import { getStudentRecapById } from "../../../api/studentRecapApi.js";
 
 const route = useRoute();
 const router = useRouter();
@@ -11,6 +12,7 @@ const quizStore = useQuizStore();
 const studentId = computed(() => route.params.studentId || route.params.id);
 
 const studentInfo = ref(null);
+const studentRecap = ref(null);
 const quizResults = ref([]);
 const isLoading = ref(true);
 const errorMessage = ref(null);
@@ -23,15 +25,19 @@ const loadData = async () => {
   errorMessage.value = null;
 
   try {
-    const [historyRes, userRes] = await Promise.all([
+    const [historyRes, userRes, recapRes] = await Promise.all([
       quizStore.getAnswerHistoryByStudent(currentStudentId).catch(() => null),
-      getUserById(currentStudentId).catch(() => null)
+      getUserById(currentStudentId).catch(() => null),
+      getStudentRecapById(currentStudentId).catch(() => null)
     ]);
 
     // Set Student Info
     if (userRes) {
       studentInfo.value = userRes.data || userRes;
     }
+
+    // Set Student Recap
+    studentRecap.value = recapRes?.data?.data || recapRes?.data || null;
 
     // Set Quiz Results List
     let list = [];
@@ -65,12 +71,24 @@ const loadData = async () => {
 onMounted(loadData);
 
 const averageScore = computed(() => {
-  if (quizResults.value.length === 0) return "0.00";
-  const sum = quizResults.value.reduce((acc, r) => {
-    const score = parseFloat(r.percentage_score ?? 0);
-    return acc + (isNaN(score) ? 0 : score);
-  }, 0);
-  return (sum / quizResults.value.length).toFixed(2);
+  const recap = studentRecap.value;
+  if (!recap) return "0.00";
+
+  if (recap.overall_average !== null && recap.overall_average !== undefined && !isNaN(Number(recap.overall_average))) {
+    return Number(recap.overall_average).toFixed(2);
+  }
+
+  if (recap.flat_grades) {
+    const scores = Object.values(recap.flat_grades).filter(
+      (v) => v !== null && v !== undefined && !isNaN(Number(v))
+    );
+    if (scores.length > 0) {
+      const sum = scores.reduce((acc, curr) => acc + Number(curr), 0);
+      return (sum / scores.length).toFixed(2);
+    }
+  }
+
+  return "0.00";
 });
 
 const formatDate = (dateStr) => {
