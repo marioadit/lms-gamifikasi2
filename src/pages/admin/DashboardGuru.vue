@@ -266,7 +266,7 @@ onMounted(() => {
                 <div class="flex items-center gap-4">
                   <div class="text-right">
                     <span class="text-sm font-semibold text-base-content/80">
-                      {{ item.completed_quizzes || 0 }} / {{ item.total_quizzes || 0 }} Kuis
+                      {{ item.completed_quizzes || 0 }} / {{ item.total_possible ?? ((item.total_quizzes || 0) * (item.total_students || 0)) }} Kuis
                     </span>
                     <p class="text-xs text-base-content/50">Terselesaikan</p>
                   </div>
